@@ -370,6 +370,23 @@ describe('profile and CV attachments in a backup', () => {
 		expect(rows[0].coverLetter).toContain('**mit Interesse**');
 	});
 
+	it('preserves the saved job ad through a roundtrip (#61)', async () => {
+		const opfs = makeFakeOpfs();
+		const payload = await buildBackupPayload(
+			[baseApp({ adText: 'Ihre Aufgaben:\n- Svelte', adSavedAt: 42, adSource: 'url' })],
+			opfs.readPdfFromOpfs
+		);
+		const parsed = parseBackupPayload(JSON.stringify(payload));
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		const { rows } = await prepareImportRows(parsed.data, opfs.writePdfToOpfs);
+		expect(rows[0]).toMatchObject({
+			adText: 'Ihre Aufgaben:\n- Svelte',
+			adSavedAt: 42,
+			adSource: 'url'
+		});
+	});
+
 	it('degrades a tampered profile block instead of trusting it', async () => {
 		const tampered = JSON.stringify({
 			version: 3,

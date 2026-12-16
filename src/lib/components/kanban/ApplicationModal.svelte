@@ -1,7 +1,12 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
-	import { t } from '#lib/i18n/index.svelte.js';
-	import { ARCHIVE_REASONS, type Application, type ArchiveReason } from '#lib/db/index.js';
+	import { onMount, tick, untrack } from 'svelte';
+	import { i18n, t } from '#lib/i18n/index.svelte.js';
+	import {
+		ARCHIVE_REASONS,
+		type AdSource,
+		type Application,
+		type ArchiveReason
+	} from '#lib/db/index.js';
 	import {
 		createApplication,
 		updateApplication,
@@ -107,6 +112,31 @@
 	let isViewingPdf = $state(false);
 	let pdfError = $state<string | null>(null);
 
+	// The job ad as saved on the card (#61), so it outlives the posting.
+	let adText = $state(initialApp?.adText ?? '');
+	let adSavedAt = $state<number | undefined>(initialApp?.adSavedAt);
+	let adSource = $state<AdSource | undefined>(initialApp?.adSource);
+	let adOpen = $state(false);
+	// What the last import (or the stored row) put into adText. Anything else
+	// in the box at save time was typed by hand and gets a fresh date.
+	let stampedAdText = initialApp?.adText ?? '';
+	// The text the review on screen was read from; saved when it is applied.
+	let pendingAd: { text: string; source: AdSource } | null = null;
+	let adTextarea = $state<HTMLTextAreaElement>();
+	let pasteImportEl = $state<HTMLElement>();
+	// A link but nothing to read once it is gone: neither text nor PDF.
+	let adMissing = $derived(!!url.trim() && !adText.trim() && !pdfRef);
+	let adStatus = $derived.by(() => {
+		if (!adText.trim() || adSavedAt === undefined) return t('application.ad.empty');
+		const date = new Intl.DateTimeFormat(i18n.locale, {
+			day: '2-digit',
+			month: '2-digit',
+			year: 'numeric'
+		}).format(adSavedAt);
+		const saved = t('application.ad.savedAt').replace('{date}', date);
+		return adSource ? `${saved} · ${t(`application.ad.sources.${adSource}`)}` : saved;
+	});
+
 	/**
 	 * What the parser read out of the uploaded ad, shown for confirmation
 	 * instead of being written straight into the form. Autofill used to happen
@@ -173,7 +203,8 @@
 			rejectedDateStr,
 			archiveReason,
 			archivedDateStr,
-			pdfRef
+			pdfRef,
+			adText
 		});
 	}
 
@@ -371,8 +402,39 @@
 		});
 	}
 
+	/**
+	 * Keeps the ad's full text on the card. A different text already saved
+	 * there is only replaced after asking: it may be the one copy left.
+	 */
+	function saveAd(text: string, source: AdSource) {
+		const next = text.trim();
+		if (!next || next === adText.trim()) return;
+		if (adText.trim() && !confirm(t('application.ad.confirmReplace'))) return;
+		adText = next;
+		adSavedAt = Date.now();
+		adSource = source;
+		stampedAdText = next;
+	}
+
+	/** The review is on screen; its text is saved once the user applies it. */
+	function holdAd(text: string, source: AdSource) {
+		pendingAd = { text, source };
+		// Nothing to review means nothing to apply: save the text right away.
+		if (review?.length === 0) {
+			saveAd(text, source);
+			pendingAd = null;
+		}
+	}
+
+	function dismissReview() {
+		review = null;
+		pendingAd = null;
+	}
+
 	function applyReview() {
 		if (!review) return;
+		if (pendingAd) saveAd(pendingAd.text, pendingAd.source);
+		pendingAd = null;
 		let applied = 0;
 		for (const entry of review) {
 			if (!entry.selected) continue;
@@ -391,7 +453,11 @@
 	 * heuristics guessed and are marked `high`, because they are the
 	 * employer's own data rather than an inference off the layout.
 	 */
-	function reviewParsed(text: string, stated: Partial<Record<ParsedJobField, string>> = {}) {
+	function reviewParsed(
+		text: string,
+		source: AdSource,
+		stated: Partial<Record<ParsedJobField, string>> = {}
+	) {
 		const parsed = parseJobText(text);
 		const info = { ...parsed.info };
 		const confidence = { ...parsed.confidence };
@@ -401,6 +467,7 @@
 			confidence[field as ParsedJobField] = 'high';
 		}
 		review = buildReview(info, confidence);
+		holdAd(text, source);
 		announcer.announce(
 			review.length > 0
 				? t('application.pdf.review.heading')
@@ -418,7 +485,7 @@
 		const text = pastedText.trim();
 		if (!text) return;
 		pdfError = null;
-		reviewParsed(text);
+		reviewParsed(text, 'paste');
 	}
 
 	const FETCH_ERROR_KEYS: Record<string, string> = {
@@ -467,7 +534,7 @@
 			// Keep the fetched text in the box: if the parse missed something,
 			// the user can see what the page actually said and correct it.
 			pastedText = text;
-			reviewParsed(text, fields);
+			reviewParsed(text, 'url', fields);
 		} catch (err) {
 			console.error('Failed to fetch the job ad:', err);
 			// Offline is the likeliest cause by far in an offline-first app.
@@ -490,7 +557,7 @@
 		if (!file) return;
 
 		pdfError = null;
-		review = null;
+		dismissReview();
 		isParsingPdf = true;
 
 		try {
@@ -521,6 +588,7 @@
 			const doc = await extractJobDocument(file);
 			const parsed = parseJobDocument(doc, { fileName: file.name });
 			review = buildReview(parsed.info, parsed.confidence);
+			holdAd(doc.text, 'pdf');
 			announcer.announce(
 				review.length > 0
 					? t('application.pdf.review.heading')
@@ -537,6 +605,36 @@
 		} finally {
 			isParsingPdf = false;
 		}
+	}
+
+	/** The missing-ad hint's first way out: open the section, type or paste. */
+	async function pasteAdNow() {
+		adOpen = true;
+		await tick();
+		adTextarea?.focus();
+	}
+
+	/** Its second: the existing link import, run on the card's own link. */
+	async function fetchAdNow() {
+		adUrl = url.trim();
+		pasteOpen = true;
+		await fetchAdFromUrl();
+		await tick();
+		// The review or the error shows up there, at the top of the dialog.
+		pasteImportEl?.scrollIntoView({ block: 'start' });
+	}
+
+	/**
+	 * The ad as it is stored: dated when imported, or now when it was typed
+	 * or changed by hand since. An emptied box removes it.
+	 */
+	function computeAd(now: number): Pick<Application, 'adText' | 'adSavedAt' | 'adSource'> {
+		const text = adText.trim();
+		if (!text) return { adText: undefined, adSavedAt: undefined, adSource: undefined };
+		if (text !== stampedAdText.trim()) {
+			return { adText: text, adSavedAt: now, adSource: adSource ?? 'paste' };
+		}
+		return { adText: text, adSavedAt: adSavedAt ?? now, adSource };
 	}
 
 	async function viewPdf() {
@@ -641,7 +739,8 @@
 					: application?.sentAt,
 			rejectedAt: computeRejectedAt(),
 			archiveReason: status === 'archived' ? archiveReason : undefined,
-			archivedAt: computeArchivedAt()
+			archivedAt: computeArchivedAt(),
+			...computeAd(now)
 		};
 
 		try {
@@ -753,7 +852,7 @@
 				{/if}
 			</div>
 
-			<div class="paste-import">
+			<div class="paste-import" bind:this={pasteImportEl}>
 				<button
 					type="button"
 					class="btn-paste-toggle"
@@ -853,7 +952,7 @@
 							<button type="button" class="btn-review-apply" onclick={applyReview}>
 								{t('application.pdf.review.apply')}
 							</button>
-							<button type="button" class="btn-review-dismiss" onclick={() => (review = null)}>
+							<button type="button" class="btn-review-dismiss" onclick={dismissReview}>
 								{t('application.pdf.review.dismiss')}
 							</button>
 						</div>
@@ -892,6 +991,24 @@
 						bind:value={url}
 						placeholder={t('application.placeholderUrl')}
 					/>
+					{#if adMissing}
+						<div class="ad-missing">
+							<p>{t('application.ad.missing')}</p>
+							<div class="ad-missing-actions">
+								<button type="button" class="btn-review-dismiss" onclick={pasteAdNow}>
+									{t('application.ad.pasteNow')}
+								</button>
+								<button
+									type="button"
+									class="btn-review-dismiss"
+									onclick={fetchAdNow}
+									disabled={isFetchingAd}
+								>
+									{isFetchingAd ? t('application.fetch.working') : t('application.ad.fetchNow')}
+								</button>
+							</div>
+						</div>
+					{/if}
 				</div>
 
 				<div class="form-group">
@@ -1213,6 +1330,48 @@
 						bind:value={notes}
 						rows="4"
 						placeholder={t('application.placeholderNotes')}></textarea>
+				</div>
+
+				<div class="form-group col-span-2">
+					<h3 class="subsection-title ad-heading">
+						<button
+							type="button"
+							class="btn-ad-toggle"
+							aria-expanded={adOpen}
+							aria-controls="ad-saved"
+							onclick={() => (adOpen = !adOpen)}
+						>
+							<svg
+								class="ad-chevron"
+								class:open={adOpen}
+								width="16"
+								height="16"
+								viewBox="0 0 24 24"
+								fill="none"
+								aria-hidden="true"
+							>
+								<path
+									d="M9 6l6 6-6 6"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								/>
+							</svg>
+							{t('application.ad.heading')}
+						</button>
+					</h3>
+					<p class="field-hint" id="ad-status">{adStatus}</p>
+					<div id="ad-saved" class="ad-saved" hidden={!adOpen}>
+						<label for="adText">{t('application.ad.label')}</label>
+						<textarea
+							id="adText"
+							bind:this={adTextarea}
+							bind:value={adText}
+							rows="12"
+							aria-describedby="ad-status"
+							placeholder={t('application.ad.placeholder')}></textarea>
+					</div>
 				</div>
 			</div>
 		</div>
@@ -1692,6 +1851,64 @@
 	.form-group select:focus,
 	.form-group textarea:focus {
 		border-color: var(--color-accent-500);
+	}
+
+	.ad-missing {
+		margin-top: 8px;
+		padding: 10px 12px;
+		border: 1px solid var(--border-default);
+		border-radius: var(--radius-md);
+		background-color: var(--surface-2);
+	}
+
+	.ad-missing p {
+		margin: 0 0 8px;
+		font-size: 0.8125rem;
+		line-height: 1.5;
+		color: var(--text-secondary);
+	}
+
+	.ad-missing-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.ad-heading {
+		padding-bottom: 0;
+	}
+
+	.btn-ad-toggle {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: 100%;
+		padding: 0;
+		background: none;
+		border: none;
+		font: inherit;
+		color: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.ad-chevron {
+		flex-shrink: 0;
+		transition: transform var(--duration-fast) ease;
+	}
+
+	.ad-chevron.open {
+		transform: rotate(90deg);
+	}
+
+	.ad-saved {
+		margin-top: 8px;
+	}
+
+	.ad-saved textarea {
+		width: 100%;
+		margin-top: 6px;
+		resize: vertical;
 	}
 
 	.subsection-title {

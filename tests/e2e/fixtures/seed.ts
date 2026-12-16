@@ -22,6 +22,9 @@ export interface SeedApplication {
 	createdAt: number;
 	updatedAt: number;
 	history: Array<{ status: SeedApplication['status']; timestamp: number }>;
+	adText?: string;
+	adSavedAt?: number;
+	adSource?: 'paste' | 'url' | 'pdf';
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

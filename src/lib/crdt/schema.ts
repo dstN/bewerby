@@ -8,7 +8,7 @@ import type { Profile } from '#lib/utils/profile.js';
  * in-memory documents (schema.test.ts).
  *
  * Merge semantics per field:
- * - notes and coverLetter are Y.Text: concurrent edits interleave, nothing
+ * - notes, coverLetter and adText are Y.Text: concurrent edits interleave, nothing
  *   is lost.
  * - tags and history are Y.Array: both devices' additions survive; tags are
  *   de-duplicated when read.
@@ -57,14 +57,16 @@ const NUMBERS = [
 	'sentAt',
 	'rejectedAt',
 	'archivedAt',
+	'adSavedAt',
 	'createdAt',
 	'updatedAt'
 ] as const;
-const TEXTS = ['notes', 'coverLetter'] as const;
+const TEXTS = ['notes', 'coverLetter', 'adText'] as const;
 // A device on an older build lacks 'archived' (#60): it skips that log
 // entry and the stored value, and shows the card in its previous column.
 const STATUSES = ['draft', 'sent', 'interview', 'accepted', 'rejected', 'archived'] as const;
 const ARCHIVE_REASONS = ['no-response', 'withdrawn', 'not-sent'] as const;
+const AD_SOURCES = ['paste', 'url', 'pdf'] as const;
 const PRIORITIES = ['low', 'medium', 'high'] as const;
 const INTERVALS = ['24h', '48h', '7d', '14d', 'custom', 'none'] as const;
 const PROFILE_STRINGS = [
@@ -97,6 +99,7 @@ export function newRowMap(row: DocRow, statusAt: number): RowMap {
 	map.set('priority', row.priority);
 	map.set('reminderInterval', row.reminderInterval);
 	if (row.archiveReason !== undefined) map.set('archiveReason', row.archiveReason);
+	if (row.adSource !== undefined) map.set('adSource', row.adSource);
 	map.set('status', { s: row.status, t: statusAt } satisfies StatusValue);
 	for (const key of TEXTS) map.set(key, new Y.Text(row[key] ?? ''));
 	map.set('tags', Y.Array.from(dedupe(row.tags ?? [])));
@@ -218,6 +221,7 @@ export function readRow(uid: string, map: RowMap): DocRow {
 	// Optional on the row: an application without a letter has none, not an
 	// empty one, so adopting a row does not rewrite it.
 	if (row.coverLetter === '') delete row.coverLetter;
+	if (row.adText === '') delete row.adText;
 	const tags = map.get('tags');
 	row.tags =
 		tags instanceof Y.Array
@@ -235,6 +239,10 @@ export function readRow(uid: string, map: RowMap): DocRow {
 	if (map.has('archiveReason')) {
 		row.archiveReason = oneOf(map.get('archiveReason'), ARCHIVE_REASONS, 'no-response');
 	}
+
+	// Unlike archiveReason, no fallback: an unknown source is no source.
+	const adSource = map.get('adSource');
+	if ((AD_SOURCES as readonly unknown[]).includes(adSource)) row.adSource = adSource;
 
 	const stored = map.get('status') as Partial<StatusValue> | undefined;
 	const latest = entries.at(-1);

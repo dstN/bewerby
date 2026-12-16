@@ -57,6 +57,16 @@ describe('isValidApplication - accepting good data', () => {
 		).toBe(true);
 	});
 
+	it('accepts a saved job ad with its date and source (#61)', () => {
+		for (const adSource of ['paste', 'url', 'pdf'] as const) {
+			expect(
+				isValidApplication(
+					validApplication({ adText: 'Aufgaben: …', adSavedAt: 1_700_000_000_000, adSource })
+				)
+			).toBe(true);
+		}
+	});
+
 	it('accepts every valid status', () => {
 		for (const status of [
 			'draft',
@@ -213,19 +223,23 @@ describe('isValidApplication - rejecting bad data', () => {
 		).toBe(false);
 	});
 
-	it.each(['lastReminderSent', 'appliedAt', 'sentAt', 'rejectedAt'])(
+	it.each(['lastReminderSent', 'appliedAt', 'sentAt', 'rejectedAt', 'adSavedAt'])(
 		'rejects a present-but-non-numeric optional %s',
 		(field) => {
 			expect(isValidApplication(withField(field, '2024-01-01'))).toBe(false);
 		}
 	);
 
-	it.each(['cardColor', 'pdfName', 'pdfRef'])(
+	it.each(['cardColor', 'pdfName', 'pdfRef', 'adText'])(
 		'rejects a present-but-non-string optional %s',
 		(field) => {
 			expect(isValidApplication(withField(field, 42))).toBe(false);
 		}
 	);
+
+	it('rejects an unknown ad source (#61)', () => {
+		expect(isValidApplication(withField('adSource', 'fax'))).toBe(false);
+	});
 
 	it('rejects a null optional field, which is not the same as absent', () => {
 		// JSON has no `undefined`, so a hand-edited export nulling a field out

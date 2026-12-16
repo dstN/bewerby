@@ -473,8 +473,8 @@ alternatives: [docs/adr/0002-crdt-yjs.md](docs/adr/0002-crdt-yjs.md).
   one, nothing changes and Yjs is never loaded.
 - **Identity.** Schema v3 gives every row a `uid`, because the local `id`
   differs on every device.
-- **Merge rules** (`schema.ts`): notes and cover letter merge character by
-  character; tags and history keep both devices' additions; other fields
+- **Merge rules** (`schema.ts`): notes, cover letter and the saved job ad
+  merge character by character; tags and history keep both devices' additions; other fields
   resolve to one value. Status follows a history entry only if that entry
   is newer than the stored status, so two devices moving the same card keep
   the later move, and old rows whose history stops short of their status

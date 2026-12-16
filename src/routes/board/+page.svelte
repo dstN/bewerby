@@ -137,10 +137,11 @@
 	let filteredApplications = $derived.by(() => {
 		const list = $applicationsStore ?? [];
 		const filtered = list.filter((app) => {
-			const matchesSearch =
-				app.title.toLowerCase().includes(searchFilter.toLowerCase()) ||
-				app.company.toLowerCase().includes(searchFilter.toLowerCase()) ||
-				app.notes.toLowerCase().includes(searchFilter.toLowerCase());
+			const query = searchFilter.toLowerCase();
+			// The saved job ad too (#61): "which one asked for Svelte?"
+			const matchesSearch = [app.title, app.company, app.notes, app.adText ?? ''].some((text) =>
+				text.toLowerCase().includes(query)
+			);
 			const matchesTag = !selectedTag || app.tags.includes(selectedTag);
 			const matchesPriority = !selectedPriority || app.priority === selectedPriority;
 			const matchesColor =

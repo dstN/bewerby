@@ -53,6 +53,32 @@ describe('crdt schema', () => {
 		expect(row(doc)).toEqual({ ...base, cardColor: '#10b981', rejectedAt: 7 });
 	});
 
+	it('reads back a saved job ad with its date and source (#61)', () => {
+		const doc = new Y.Doc();
+		const saved: DocRow = { ...base, adText: 'Ihre Aufgaben', adSavedAt: 5, adSource: 'url' };
+		apps(doc).set(base.uid, newRowMap(saved, 1));
+		expect(row(doc)).toEqual(saved);
+	});
+
+	it('keeps both edits when two devices change the saved ad at the same time (#61)', () => {
+		const [a, b] = pair(1, 2);
+		applyChanges(apps(a).get('u1')!, { adText: 'Aufgaben und Profil' });
+		sync(a, b);
+		setText(apps(a).get('u1')!.get('adText') as Y.Text, 'Aufgaben, Profil');
+		setText(apps(b).get('u1')!.get('adText') as Y.Text, 'Aufgaben und Profil!');
+		sync(a, b);
+		expect(row(a).adText).toBe('Aufgaben, Profil!');
+		expect(row(b).adText).toBe(row(a).adText);
+	});
+
+	it('drops an ad source it does not know instead of guessing one (#61)', () => {
+		const doc = new Y.Doc();
+		apps(doc).set(base.uid, newRowMap(base, 1));
+		apps(doc).get(base.uid)!.set('adSource', 'fax');
+		expect(row(doc).adSource).toBeUndefined();
+		expect(row(doc).adText).toBeUndefined();
+	});
+
 	it('reads back an archived row with its reason and end date (#60)', () => {
 		const doc = new Y.Doc();
 		const archived: DocRow = {

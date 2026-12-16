@@ -179,6 +179,22 @@
 			"errorTooLarge": "Die Seite ist zu groß zum Auswerten.",
 			"errorRateLimited": "Zu viele Abrufe in kurzer Zeit. Versuche es später noch einmal oder füge den Text unten ein.",
 			"errorOffline": "Du bist offline. Der Link-Import braucht eine Verbindung, der Anzeigentext unten funktioniert auch offline."
+		},
+		"ad": {
+			"heading": "Stellenanzeige",
+			"label": "Text der Stellenanzeige",
+			"placeholder": "Hier steht der Text der Anzeige, damit du ihn auch dann noch hast, wenn die Anzeige offline ist.",
+			"savedAt": "Gesichert am {date}",
+			"sources": {
+				"paste": "eingefügt",
+				"url": "vom Link abgerufen",
+				"pdf": "aus der PDF"
+			},
+			"empty": "Noch keine Anzeige gesichert.",
+			"confirmReplace": "Für diese Bewerbung ist schon eine Stellenanzeige gesichert. Durch den neuen Text ersetzen?",
+			"missing": "Die Anzeige ist nicht gesichert.",
+			"pasteNow": "Text einfügen",
+			"fetchNow": "Anzeige jetzt abrufen"
 		}
 	},
 	"datepicker": {

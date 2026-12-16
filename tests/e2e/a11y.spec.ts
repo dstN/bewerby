@@ -145,6 +145,12 @@ for (const theme of ['light', 'dark'] as const) {
 			await page.locator('#status').selectOption('archived');
 			await page.locator('#archiveReason').selectOption('withdrawn');
 			await expectNoViolations(page);
+			// A link with no saved ad shows the hint (#61); the ad section open.
+			await page.locator('#url').fill('https://contoso.example/jobs/42');
+			await expect(page.getByText('Die Anzeige ist nicht gesichert.')).toBeVisible();
+			await page.getByRole('button', { name: 'Stellenanzeige', exact: true }).click();
+			await expect(page.locator('#adText')).toBeVisible();
+			await expectNoViolations(page);
 		});
 
 		test('the archive dialog and the archive column have no violations', async ({ page }) => {

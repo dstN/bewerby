@@ -47,7 +47,7 @@ all running in your browser, with your application data never leaving it.
 - Encrypted backup: one `.bwv` file, encrypted in the browser (AES-256-GCM,
   passphrase via Argon2id, plus a recovery key shown once), safe to keep in
   iCloud Drive or any other cloud folder and restorable on another device.
-  Devices merge through it: notes and cover letters character by character,
+  Devices merge through it: notes, cover letters and saved job ads character by character,
   deletions included, no duplicates.
 - Sync between your devices, end-to-end encrypted: through a folder your
   sync client keeps in step (Nextcloud, iCloud for Windows, Proton Drive,

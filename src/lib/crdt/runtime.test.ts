@@ -90,6 +90,21 @@ describe('sync runtime', () => {
 		expect(row).toMatchObject({ status: 'interview', notes: 'Rückruf' });
 	});
 
+	it('stores a saved job ad patched in from outside and reads it back after a restart (#61)', async () => {
+		const db = device();
+		const sync = await SyncRuntime.open(db);
+		const id = await sync.create(fields(), 1000);
+		await sync.update(id, { adText: 'Ihre Aufgaben: …', adSavedAt: 1500, adSource: 'paste' }, 2000);
+
+		await sync.close();
+		await SyncRuntime.open(db);
+		expect(await db.applications.get(id)).toMatchObject({
+			adText: 'Ihre Aufgaben: …',
+			adSavedAt: 1500,
+			adSource: 'paste'
+		});
+	});
+
 	it('keeps a move made the morning a card was entered as sent today (#59)', async () => {
 		const db = device();
 		const sync = await SyncRuntime.open(db);

@@ -630,6 +630,7 @@ Getroffene Entscheidungen (2026-10-01):
 | 41  | ✅ Epic: Live-P2P-Sync per QR-Pairing (WebRTC + CRDT)            | `enhancement` `architecture` `dsgvo` | [#41](https://github.com/dstN/bewerby/issues/41) |
 | 59  | ✅ Bewerbungsdatum auf 12:00 Uhr: Status sprang zurück (v1.17.2) | `bug`                                | [#59](https://github.com/dstN/bewerby/issues/59) |
 | 60  | ✅ Archiv-Spalte für Bewerbungen ohne Ergebnis (v1.18.0)         | `enhancement`                        | [#60](https://github.com/dstN/bewerby/issues/60) |
+| 61  | ✅ Stellenanzeige in der Karte sichern                           | `enhancement`                        | [#61](https://github.com/dstN/bewerby/issues/61) |
 
 ### 36. Epic: Ende-zu-Ende-verschlüsselter Cloud-Sync
 

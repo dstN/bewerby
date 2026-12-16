@@ -24,6 +24,10 @@ export type ArchiveReason = (typeof ARCHIVE_REASONS)[number];
  */
 export const STATUS_FIELDS = ['rejectedAt', 'archiveReason', 'archivedAt'] as const;
 
+/** Where a saved job ad's text came from (#61). */
+export const AD_SOURCES = ['paste', 'url', 'pdf'] as const;
+export type AdSource = (typeof AD_SOURCES)[number];
+
 export interface Application {
 	id?: number;
 	/**
@@ -95,6 +99,15 @@ export interface Application {
 	 */
 	cvRef?: string;
 	cvName?: string;
+	/**
+	 * The job ad's text, kept so it stays readable once the posting is
+	 * taken offline (#61). Unset when nothing was saved, never ''.
+	 */
+	adText?: string;
+	/** When adText was saved: imported, pasted or last edited by hand. */
+	adSavedAt?: number;
+	/** Where adText came from. Typed in by hand counts as pasted. */
+	adSource?: AdSource;
 }
 
 /** One persisted Yjs update (see #lib/crdt/runtime.ts); merged on load, compacted now and then. */
@@ -286,6 +299,9 @@ export function isValidApplication(value: unknown): value is Application {
 		(app.referenceNumber === undefined || typeof app.referenceNumber === 'string') &&
 		(app.coverLetter === undefined || typeof app.coverLetter === 'string') &&
 		(app.cvRef === undefined || typeof app.cvRef === 'string') &&
-		(app.cvName === undefined || typeof app.cvName === 'string')
+		(app.cvName === undefined || typeof app.cvName === 'string') &&
+		(app.adText === undefined || typeof app.adText === 'string') &&
+		(app.adSavedAt === undefined || typeof app.adSavedAt === 'number') &&
+		(app.adSource === undefined || (AD_SOURCES as readonly unknown[]).includes(app.adSource))
 	);
 }

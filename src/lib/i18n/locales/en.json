@@ -179,6 +179,22 @@
 			"errorTooLarge": "That page is too large to process.",
 			"errorRateLimited": "Too many requests in a short time. Try again later, or paste the text below.",
 			"errorOffline": "You are offline. Importing from a link needs a connection; pasting the text below works offline."
+		},
+		"ad": {
+			"heading": "Job ad",
+			"label": "Text of the job ad",
+			"placeholder": "The ad's text lives here, so you still have it once the posting goes offline.",
+			"savedAt": "Saved on {date}",
+			"sources": {
+				"paste": "pasted",
+				"url": "fetched from the link",
+				"pdf": "from the PDF"
+			},
+			"empty": "No job ad saved yet.",
+			"confirmReplace": "A job ad is already saved for this application. Replace it with the new text?",
+			"missing": "The job ad is not saved.",
+			"pasteNow": "Paste text",
+			"fetchNow": "Fetch the ad now"
 		}
 	},
 	"datepicker": {
