@@ -630,7 +630,7 @@ Getroffene Entscheidungen (2026-10-01):
 | 41  | ✅ Epic: Live-P2P-Sync per QR-Pairing (WebRTC + CRDT)            | `enhancement` `architecture` `dsgvo` | [#41](https://github.com/dstN/bewerby/issues/41) |
 | 59  | ✅ Bewerbungsdatum auf 12:00 Uhr: Status sprang zurück (v1.17.2) | `bug`                                | [#59](https://github.com/dstN/bewerby/issues/59) |
 | 60  | ✅ Archiv-Spalte für Bewerbungen ohne Ergebnis (v1.18.0)         | `enhancement`                        | [#60](https://github.com/dstN/bewerby/issues/60) |
-| 61  | ✅ Stellenanzeige in der Karte sichern                           | `enhancement`                        | [#61](https://github.com/dstN/bewerby/issues/61) |
+| 61  | ✅ Stellenanzeige in der Karte sichern (v1.21.0)                 | `enhancement`                        | [#61](https://github.com/dstN/bewerby/issues/61) |
 
 ### 36. Epic: Ende-zu-Ende-verschlüsselter Cloud-Sync
 
@@ -1042,6 +1042,21 @@ Ohne eigenes GitHub-Issue. Die Oberfläche und das Verhalten der App ändern sic
 - Nebenbei behoben: „keine toter Utility-Code“ (#21) heißt jetzt „kein toter Utility-Code“, und in ADR 0004 rendert eine Fortsetzungszeile nicht mehr als verschachtelter Listenpunkt.
 
 **Verifikation:** `npm run lint` und `npm run check` laufen fehlerfrei. `npx vitest run`: 545/546. Der eine Fehlschlag (`argon2id > matches Node’s native implementation`) braucht `crypto.argon2Sync` aus Node 26 und schlägt nur unter dem älteren Node der Prüfumgebung fehl. In den Nicht-Markdown-Dateien beginnt jede geänderte Zeile mit einem Kommentarzeichen.
+
+## Nach v1.20.1: Stellenanzeige in der Karte sichern (v1.21.0)
+
+Issue [#61](https://github.com/dstN/bewerby/issues/61). Eine Anzeige verschwindet oft kurz vor dem Gespräch. Den Text hatte bewerby beim Import schon in der Hand und hat ihn verworfen.
+
+**Umsetzung:**
+
+- `Application` hat die optionalen Felder `adText`, `adSavedAt` und `adSource` (`paste`, `url`, `pdf`). `isValidApplication` prüft sie, ältere Backups bleiben gültig. Im Sync-Dokument ist `adText` ein `Y.Text` wie `notes` und `coverLetter`, eine unbekannte Quelle wird beim Lesen verworfen statt geraten.
+- „Übernehmen“ nach Einfügen, Link-Import oder PDF sichert den vollständigen Text. Erkennt der Parser nichts, wird er sofort gesichert. Ein anderer, schon gesicherter Text wird nur nach Rückfrage ersetzt. Von Hand eingegebener oder geänderter Text bekommt beim Speichern ein neues Datum.
+- Im Dialog ein einklappbarer Abschnitt „Stellenanzeige“ (Button mit `aria-expanded` und `aria-controls`, standardmäßig zu), darunter „Gesichert am TT.MM.JJJJ“ und die Quelle.
+- Hat eine Karte einen Link, aber weder Text noch PDF, zeigt der Dialog „Die Anzeige ist nicht gesichert.“ mit „Text einfügen“ und „Anzeige jetzt abrufen“ (der bestehende Link-Import mit dem Link der Karte).
+- Die Suche im Board schließt den gesicherten Text ein.
+- Nachweis-Export und „Alles löschen“ brauchten keine Änderung: der Export wählt seine Spalten selbst, das Löschen entfernt die ganze Datenbank.
+
+**Verifikation:** `npm run lint` und `npm run check` fehlerfrei. `npx vitest run`: 554/555, der eine Fehlschlag ist wieder `argon2id > matches Node’s native implementation` unter dem älteren Node der Prüfumgebung. Die komplette E2E-Suite 178/178, darunter das neue `job-ad.spec.ts` und die a11y-Suite (AAA, hell und dunkel) mit Hinweis und geöffnetem Abschnitt.
 
 ## Verifikation für v1
 
