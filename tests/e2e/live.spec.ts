@@ -49,6 +49,10 @@ test.describe('Devices connected directly', () => {
 		const phone = await phoneContext.newPage();
 		await addApplication(phone, 'Northwind GmbH');
 		await phone.goto(link);
+		// The link only fills the code in: nothing is joined until the person on this device says so.
+		await expect(phone.getByTestId('pair-from-link')).toBeVisible();
+		await expect(phone.getByTestId('pair-compare')).toBeHidden();
+		await phone.getByRole('button', { name: 'Verbinden', exact: true }).click();
 
 		// Both show the same six digits; only then does the laptop hand over the key.
 		const onPhone = phone.getByTestId('pair-compare');

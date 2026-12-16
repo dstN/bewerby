@@ -5,16 +5,26 @@
 	import { t } from '#lib/i18n/index.svelte.js';
 	import { announcer } from '#lib/stores/announcer.svelte.js';
 	import { joinAsGuest, parsePairingCode, type GuestState } from '#lib/sync/live/pairing.js';
+	import { loadStoredVault } from '#lib/vault/keystore.js';
 
 	/**
 	 * The new device's side of adding a device (#55). The pairing secret
 	 * arrives in the URL fragment (which browsers never send to a server)
 	 * or typed in. It is removed from the address bar right away.
+	 *
+	 * Opening a link never starts anything: the code is only filled in, and
+	 * joining takes a click. Joining hands this device's applications and
+	 * documents to the other one and takes over its key, so a link someone
+	 * else prepared must not be able to do that on its own. A device that
+	 * already has a key has to agree to replacing it.
 	 */
 	let pairing = $state<GuestState | null>(null);
 	let typed = $state('');
 	let error = $state<string | null>(null);
 	let remember = $state(true);
+	let fromLink = $state(false);
+	let hasKey = $state(false);
+	let replaceKey = $state(false);
 	const abort = new AbortController();
 
 	function start(secret: Uint8Array<ArrayBuffer>) {
@@ -32,10 +42,16 @@
 	}
 
 	onMount(() => {
-		const secret = parsePairingCode(new URLSearchParams(location.hash.slice(1)).get('p') ?? '');
+		const code = new URLSearchParams(location.hash.slice(1)).get('p') ?? '';
 		if (location.hash)
 			queueMicrotask(() => goto(resolve('/pair'), { shallow: true, replace: true }));
-		if (secret) start(secret);
+		if (parsePairingCode(code)) {
+			typed = code;
+			fromLink = true;
+		}
+		void loadStoredVault()
+			.then((vault) => (hasKey = vault !== undefined))
+			.catch(() => undefined);
 		return () => abort.abort();
 	});
 
@@ -44,6 +60,10 @@
 		const secret = parsePairingCode(typed);
 		if (!secret) {
 			error = t('pair.codeInvalid');
+			return;
+		}
+		if (hasKey && !replaceKey) {
+			error = t('pair.replaceKeyRequired');
 			return;
 		}
 		start(secret);
@@ -62,6 +82,9 @@
 			<p class="error" role="alert">{t('pair.joinFailed')}</p>
 		{/if}
 		<p>{t('pair.joinIntro')}</p>
+		{#if fromLink}
+			<p role="status" data-testid="pair-from-link">{t('pair.fromLink')}</p>
+		{/if}
 		<form onsubmit={submit} novalidate>
 			<label for="pair-code">{t('pair.codeLabel')}</label>
 			<input
@@ -77,6 +100,13 @@
 				<input type="checkbox" bind:checked={remember} />
 				{t('backup.vault.remember')}
 			</label>
+			<p class="warning">{t('pair.joinWarning')}</p>
+			{#if hasKey}
+				<label class="choice">
+					<input type="checkbox" bind:checked={replaceKey} />
+					{t('pair.replaceKey')}
+				</label>
+			{/if}
 			{#if error}
 				<p class="error" id="pair-code-error" role="alert">{error}</p>
 			{/if}
@@ -167,6 +197,14 @@
 		font-weight: 700;
 		letter-spacing: 0.12em;
 		color: var(--text-primary);
+	}
+
+	.warning {
+		padding: 8px 10px;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-md);
+		color: var(--text-primary);
+		font-size: 0.8125rem;
 	}
 
 	.error {
