@@ -1604,14 +1604,36 @@
 			gap: 12px;
 		}
 
+		/* A grid rather than one row: `flex: 1` on four buttons let each
+		   shrink to about 84px at 390px, which wrapped every label onto two
+		   lines and squeezed the icons to nothing. The add button gets the
+		   first row to itself (half a 390px screen is too narrow for its
+		   label), the two Nachweis buttons share the second, the archive
+		   toggle takes the third. */
 		.header-actions {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
 			width: 100%;
 		}
 
-		.btn-primary,
-		.btn-secondary {
-			flex: 1;
+		.header-actions .btn-primary {
+			grid-column: 1 / -1;
+			order: -1;
+		}
+
+		.header-actions .btn-archive {
+			grid-column: 1 / -1;
+			order: 1;
+		}
+
+		.header-actions .btn-primary,
+		.header-actions .btn-secondary {
 			justify-content: center;
+			white-space: nowrap;
+		}
+
+		.header-actions svg {
+			flex-shrink: 0;
 		}
 
 		.filter-bar {
