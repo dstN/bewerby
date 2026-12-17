@@ -34,6 +34,7 @@
 		"savedAnnouncement": "The application at {company} was saved.",
 		"changeStatus": "Change status for {company}",
 		"addToColumn": "Add application to {status}",
+		"filters": "Filters",
 		"collapseAll": "Collapse all",
 		"expandAll": "Expand all",
 		"collapseCard": "Collapse card for {company}",

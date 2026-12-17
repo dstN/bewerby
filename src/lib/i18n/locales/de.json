@@ -34,6 +34,7 @@
 		"savedAnnouncement": "Bewerbung bei {company} wurde gespeichert.",
 		"changeStatus": "Status ändern für {company}",
 		"addToColumn": "Bewerbung zu {status} hinzufügen",
+		"filters": "Filter",
 		"collapseAll": "Alle zuklappen",
 		"expandAll": "Alle einblenden",
 		"collapseCard": "Karte von {company} zuklappen",

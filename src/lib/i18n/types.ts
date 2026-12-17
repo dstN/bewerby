@@ -79,6 +79,7 @@ export type TranslationKeys = {
 		savedAnnouncement: string;
 		changeStatus: string;
 		addToColumn: string;
+		filters: string;
 		collapseAll: string;
 		expandAll: string;
 		collapseCard: string;

@@ -175,6 +175,7 @@ test.describe('The board search field on a phone', () => {
 
 	test('every filter control stays inside the filter bar', async ({ page }) => {
 		await page.goto('/board');
+		await page.getByRole('button', { name: 'Filter' }).click();
 		const barBox = (await page.locator('.filter-bar').boundingBox())!;
 		const selects = page.locator('.filter-dropdowns select');
 		const count = await selects.count();
@@ -184,6 +185,23 @@ test.describe('The board search field on a phone', () => {
 			const box = (await selects.nth(i).boundingBox())!;
 			expect(box.x + box.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
 		}
+	});
+
+	test('hides the filter selects behind a toggle that counts the active ones', async ({ page }) => {
+		await page.goto('/board');
+		const toggle = page.getByRole('button', { name: 'Filter' });
+		const selects = page.locator('.filter-dropdowns select');
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect(selects.first()).toBeHidden();
+
+		await toggle.click();
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+		await expect(selects.first()).toBeVisible();
+
+		await page.locator('.filter-dropdowns select').nth(1).selectOption('high');
+		await toggle.click();
+		await expect(selects.first()).toBeHidden();
+		await expect(toggle.locator('.filter-count')).toHaveText('1');
 	});
 
 	/**
@@ -199,6 +217,7 @@ test.describe('The board search field on a phone', () => {
 	 */
 	test('filter selects stack full-width instead of cramming onto one row', async ({ page }) => {
 		await page.goto('/board');
+		await page.getByRole('button', { name: 'Filter' }).click();
 		const barBox = (await page.locator('.filter-bar').boundingBox())!;
 		const selects = page.locator('.filter-dropdowns select');
 		const count = await selects.count();

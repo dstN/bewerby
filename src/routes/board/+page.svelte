@@ -112,6 +112,13 @@
 	let exportFrom = $state(savedView.from);
 	let exportTo = $state(savedView.to);
 	let showArchive = $state(savedView.showArchive);
+	// Phones only: the selects and "collapse all" sit behind a toggle so the
+	// board starts on the first screen. Wider screens always show them.
+	let filtersOpen = $state(false);
+	const activeFilterCount = $derived(
+		[selectedTag, selectedPriority, selectedColor].filter(Boolean).length +
+			(selectedSortBy === 'default' ? 0 : 1)
+	);
 	/** Which export the dialog is open for; closed while null. */
 	let exportFormat = $state<'pdf' | 'csv' | null>(null);
 
@@ -682,7 +689,28 @@
 			/>
 		</div>
 
-		<div class="filter-dropdowns">
+		<button
+			type="button"
+			class="btn-filter-toggle"
+			aria-expanded={filtersOpen}
+			aria-controls="board-filters"
+			onclick={() => (filtersOpen = !filtersOpen)}
+		>
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+				<path
+					d="M4 6h16M7 12h10M10 18h4"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+			</svg>
+			{t('kanban.filters')}
+			{#if activeFilterCount > 0}
+				<span class="filter-count">{activeFilterCount}</span>
+			{/if}
+		</button>
+
+		<div class="filter-dropdowns" id="board-filters" class:filters-closed={!filtersOpen}>
 			<select bind:value={selectedTag} aria-label={t('application.tags')}>
 				<option value="">{t('kanban.allTags')}</option>
 				{#each allTags as tag (tag)}
@@ -1153,6 +1181,10 @@
 
 	.btn-collapse-all:hover:not(:disabled) {
 		background-color: var(--surface-2);
+	}
+
+	.btn-filter-toggle {
+		display: none;
 	}
 
 	.kanban-board {
@@ -1636,9 +1668,56 @@
 			flex-shrink: 0;
 		}
 
+		/* Search and the filter toggle share the first row; the selects,
+		   when opened, take the full width below them. */
 		.filter-bar {
-			flex-direction: column;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
 			align-items: stretch;
+			gap: 8px;
+		}
+
+		.filter-dropdowns {
+			grid-column: 1 / -1;
+		}
+
+		.filter-dropdowns.filters-closed {
+			display: none;
+		}
+
+		.btn-filter-toggle {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 6px 12px;
+			background-color: var(--surface-1);
+			border: 1px solid var(--border-strong);
+			border-radius: var(--radius-md);
+			color: var(--text-primary);
+			font-family: inherit;
+			font-size: 0.8125rem;
+			font-weight: 600;
+			white-space: nowrap;
+			cursor: pointer;
+		}
+
+		.btn-filter-toggle svg {
+			flex-shrink: 0;
+		}
+
+		.btn-filter-toggle[aria-expanded='true'] {
+			background-color: var(--surface-2);
+		}
+
+		.filter-count {
+			min-width: 20px;
+			padding: 0 6px;
+			border-radius: 999px;
+			background-color: var(--color-accent-600);
+			color: white;
+			font-size: 0.75rem;
+			line-height: 20px;
+			text-align: center;
 		}
 
 		.search-input-wrapper {
