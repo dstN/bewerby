@@ -130,6 +130,9 @@ for (const theme of ['light', 'dark'] as const) {
 		});
 
 		test('the application dialog has no violations', async ({ page }) => {
+			// Three full scans, each with the keyboard walk of fixtures/aaa.ts:
+			// 29 to 32s in CI since the ad section (#61), against the 30s default.
+			test.setTimeout(60_000);
 			// Two saved colours, so the scan covers the custom swatches and the
 			// remove button beside each.
 			await page.addInitScript(() =>
