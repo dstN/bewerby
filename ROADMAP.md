@@ -1058,6 +1058,20 @@ Issue [#61](https://github.com/dstN/bewerby/issues/61). Eine Anzeige verschwinde
 
 **Verifikation:** `npm run lint` und `npm run check` fehlerfrei. `npx vitest run`: 554/555, der eine Fehlschlag ist wieder `argon2id > matches Node’s native implementation` unter dem älteren Node der Prüfumgebung. Die komplette E2E-Suite 178/178, darunter das neue `job-ad.spec.ts` und die a11y-Suite (AAA, hell und dunkel) mit Hinweis und geöffnetem Abschnitt.
 
+## Nach v1.21.0: Board-Kopf und Filter auf dem Handy (v1.22.0)
+
+Ohne eigenes GitHub-Issue, nach einem Screenshot des Live-Boards bei 412px.
+
+**Ist:** Unter 768px hatten die vier Buttons über dem Board (Archiv, Nachweis PDF und CSV, Bewerbung hinzufügen) `flex: 1` und teilten sich eine Zeile. Bei 390px war jeder 84px breit, alle Labels liefen zweizeilig, die Icons schrumpften auf 0px. Darunter standen Suche, vier Selects und „Alle zuklappen“ untereinander, sodass die erste Spalte erst nach etwa einer Bildschirmhöhe begann.
+
+**Umsetzung:**
+
+- Die Buttons liegen auf dem Handy in einem Raster: „Bewerbung hinzufügen“ allein in der ersten Zeile (die halbe Breite von 390px reicht für das Label nicht), die beiden Nachweis-Buttons in der zweiten, „Archiv“ in der dritten. Labels brechen nicht um, Icons schrumpfen nicht.
+- Die Selects und „Alle zuklappen“ liegen auf dem Handy hinter einem Button „Filter“ neben der Suche (`aria-expanded`, `aria-controls`, standardmäßig zu). Er zeigt die Zahl der aktiven Filter; eine andere Sortierung als „Standard“ zählt mit. Die Filter bleiben zwischen Besuchen gespeichert, ohne die Zahl könnten Karten unbemerkt fehlen.
+- Ab 768px ändert sich nichts.
+
+**Verifikation:** `npm run lint` und `npm run check` fehlerfrei. `npx vitest run`: 554/555, der eine Fehlschlag ist wieder `argon2id > matches Node’s native implementation` unter dem älteren Node der Prüfumgebung. `mobile-layout` (mit neuem Test für den Filter-Button), `mobile-nav`, die a11y-Suite, `board-filters`, `board-crud`, `board-dnd`, `board-archive` und `modal-keyboard`: 136/136. Bei 320, 360, 390, 412, 768 und 1280px kein Überlauf, jedes Ziel 44px hoch.
+
 ## Verifikation für v1
 
 - `npm run lint` und `npm run check` laufen fehlerfrei durch.
