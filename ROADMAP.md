@@ -1072,6 +1072,23 @@ Ohne eigenes GitHub-Issue, nach einem Screenshot des Live-Boards bei 412px.
 
 **Verifikation:** `npm run lint` und `npm run check` fehlerfrei. `npx vitest run`: 554/555, der eine Fehlschlag ist wieder `argon2id > matches Node’s native implementation` unter dem älteren Node der Prüfumgebung. `mobile-layout` (mit neuem Test für den Filter-Button), `mobile-nav`, die a11y-Suite, `board-filters`, `board-crud`, `board-dnd`, `board-archive` und `modal-keyboard`: 136/136. Bei 320, 360, 390, 412, 768 und 1280px kein Überlauf, jedes Ziel 44px hoch.
 
+## Nach v1.22.0: Kopplung überträgt große Boards, in beide Richtungen (v1.22.1)
+
+Ohne eigenes GitHub-Issue, nach einer Kopplung Laptop → Handy, bei der das Handy leer blieb.
+
+**Ist:** Nach dem Code-Vergleich lud das Handy 15 bis 30 Sekunden, meldete „Übertragung abgeschlossen“ und zeigte ein leeres Board; auf dem Laptop war alles noch da. Der Laptop schickte das ganze Dokument als eine Nachricht über den Datenkanal. Seit v1.21.0 trägt jede Karte die gesicherte Stellenanzeige (#61), damit ist ein echtes Board weit über den 256 KiB, die Chrome pro Nachricht annimmt. `send()` warf, niemand fing den Fehler, und das neue Gerät gab nach 30 Sekunden auf und meldete trotzdem Erfolg.
+
+**Ursachen und Umsetzung:**
+
+- `DocLink` (`src/lib/sync/live/link.ts`) schickt jede Nachricht über 64 KiB in Frames und setzt sie vor dem Lesen wieder zusammen. Ist mehr als 1 MiB gepuffert, wartet das Senden auf `bufferedamountlow`. Sendefehler werden protokolliert statt verschluckt.
+- In der Gegenrichtung ging die Anfrage des Laptops verloren: Er startete seinen Link direkt nach dem Senden des Sync-Ziels, während das neue Gerät noch dabei war, das Ziel zu speichern, und noch nicht zuhörte. Die Zeilen des neuen Geräts erreichten den Laptop deshalb nie. Beide Seiten hören jetzt zu, bevor die andere senden kann. Wer auf seine Anfrage keine Antwort bekam, fragt beim Empfang der Gegenseite einmal nach (`reply: true`). Der Live-Abgleich hängt seinen Link ebenfalls vor dem Öffnen des Kanals an.
+- `finishLink` beendet die Kopplung auf beiden Seiten gleich: Keine Seite schließt, bevor beide alles haben, PDFs eingeschlossen. Bisher schloss der Laptop auf das „fertig“ des neuen Geräts hin, auch wenn er noch PDFs von ihm anforderte. Eine Übertragung, die nicht innerhalb von 60 Sekunden fertig wird, zeigt das neue Gerät jetzt als fehlgeschlagen statt als abgeschlossen an.
+- Ein Gerät mit älterer Version, das kein „fertig“ zurückschickt, schließt den Kanal von sich aus; das beendet das Warten ebenso.
+
+**Offen:** Beim ersten Versuch zeigte der Laptop bereits gesehene Erinnerungen erneut an. Die Ursache ist nicht geklärt.
+
+**Verifikation:** `npm run lint` und `npm run check` fehlerfrei. `npx vitest run`: 557/558, der eine Fehlschlag ist wieder `argon2id > matches Node’s native implementation` unter dem älteren Node der Prüfumgebung. Neu in `live.test.ts`: ein Datenkanal, der wie Chrome Nachrichten über 256 KiB abweist, ein Board mit 40 Stellenanzeigen, eine Seite, die vor der anderen startet, und das Ende der Kopplung mit einem PDF vom neuen Gerät. Neu in `live.spec.ts`: eine Kopplung mit 40 Karten samt Stellenanzeigen über echtes WebRTC in Chromium. Vor dem Fix meldete das neue Gerät dort „Fertig“ und zeigte keine Karte, wie im Live-Fall. Die komplette E2E-Suite 180/180.
+
 ## Verifikation für v1
 
 - `npm run lint` und `npm run check` laufen fehlerfrei durch.

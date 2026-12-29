@@ -69,6 +69,14 @@ once sent. The new device never needs the passphrase.
   what it lacks (`Y.encodeStateAsUpdate(doc, sv)`). After that, every local
   update goes over as it is made.
 - PDFs are requested by blob id and sent in 48 KB chunks.
+- A message over 64 KB goes in frames and is put back together before it is
+  read (amended 2026-12-29). The first exchange of a real board is one
+  update far over the 256 KB Chrome accepts in a single message; `send()`
+  refused it and the new device stayed empty. Sending pauses while more
+  than 1 MB is buffered.
+- A side whose state vector went out before the other listened gets no
+  answer; on receiving the other's state vector it asks once more
+  (`reply: true`, so it is not asked back).
 - No `y-protocols`, no `y-webrtc`: they would bring a signaling client and
   public servers along.
 

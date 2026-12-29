@@ -599,7 +599,12 @@ WebRTC data channel (`src/lib/sync/live`). Decision and alternatives:
   - Only after the user confirms the codes match does the key go over the
     data channel.
   - The new device adopts the vault and the documents merge (`link.ts`):
-    state vectors, the missing updates, PDFs in 48 KB chunks.
+    state vectors, the missing updates, PDFs in 48 KB chunks. Any message
+    over 64 KB goes in frames: a whole board with saved job ads is far
+    over the 256 KB Chrome accepts in one message.
+  - Both sides listen before the other can send, and neither closes the
+    channel until both have everything (`finishLink`). A transfer that
+    does not finish within 60 seconds shows as failed, not as done.
 - **Live sync**, switched on per device, keeps tabs of one vault in step
   while they are open at the same time. They find each other in a room
   derived from the root key. A presence note every 20 seconds and an open
