@@ -82,8 +82,10 @@ class LiveSync {
 			channel: RTCDataChannel,
 			connection: RTCPeerConnection
 		) => {
-			await opened(channel);
+			// Listening before the channel opens: the other side sends its
+			// state vector the moment it does.
 			const link = new DocLink(runtime, channel);
+			await opened(channel);
 			this.links.set(peer, { link, connection });
 			this.peers = this.links.size;
 			const drop = () => {

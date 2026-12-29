@@ -21,10 +21,14 @@ const { SyncRuntime } = await import('#lib/crdt/runtime.js');
 const { createVault } = await import('#lib/vault/vault.js');
 const { comparisonCode, liveKeys, pairingKeys, seal, unseal } = await import('./keys.js');
 const { DocLink } = await import('./link.js');
-const { formatPairingCode, parsePairingCode, receivedTarget, shareableTarget } =
+const { finishLink, formatPairingCode, parsePairingCode, receivedTarget, shareableTarget } =
 	await import('./pairing.js');
 
-/** Two ends of a data channel, delivering messages asynchronously like the real one. */
+/**
+ * Two ends of a data channel, delivering messages asynchronously like the
+ * real one. Like the real one, a message over the SCTP limit Chrome
+ * negotiates (256 KiB) is refused with a TypeError.
+ */
 function channelPair() {
 	const make = () => {
 		const target = new EventTarget() as EventTarget & {
@@ -39,6 +43,7 @@ function channelPair() {
 	const b = make();
 	const wire = (from: typeof a, to: typeof a) => {
 		from.send = (data: string) => {
+			if (data.length > 256 * 1024) throw new TypeError('Message too large.');
 			setTimeout(() => to.dispatchEvent(new MessageEvent('message', { data })), 0);
 		};
 		from.close = () => {
@@ -193,5 +198,85 @@ describe('DocLink', () => {
 
 		onLaptop.close();
 		onPhone.close();
+	});
+
+	it('still exchanges both ways when one side starts before the other listens', async () => {
+		// Pairing: the host starts its link right after sending the sync target,
+		// while the new device is still busy storing that target. Its request
+		// for what the new device has used to arrive with nobody listening, and
+		// the new device's rows never reached the host.
+		const host = await device();
+		const guest = await device();
+		await host.runtime.create(fields({ company: 'Fabrikam AG' }), 1000);
+		await guest.runtime.create(fields({ company: 'Northwind GmbH' }), 1100);
+
+		const [a, b] = channelPair();
+		const onHost = new DocLink(host.runtime, a);
+		onHost.start();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		const onGuest = new DocLink(guest.runtime, b);
+		onGuest.start();
+		await onGuest.settled;
+		await onHost.settled;
+
+		for (const { db } of [host, guest]) {
+			expect((await db.applications.toArray()).map((row) => row.company).sort()).toEqual([
+				'Fabrikam AG',
+				'Northwind GmbH'
+			]);
+		}
+		onHost.close();
+		onGuest.close();
+	});
+
+	it('carries a document bigger than one data channel message', async () => {
+		// Since #61 each card can hold the full job ad: forty of them are well
+		// over the 256 KiB a single message may be.
+		const host = await device();
+		const guest = await device();
+		const ad = 'Wir suchen eine Entwicklerin oder einen Entwickler. '.repeat(200);
+		for (let i = 0; i < 40; i++) {
+			await host.runtime.create(fields({ company: `Firma ${i}`, adText: `${i} ${ad}` }), 1000 + i);
+		}
+
+		const [a, b] = channelPair();
+		const onHost = new DocLink(host.runtime, a);
+		const onGuest = new DocLink(guest.runtime, b);
+		onHost.start();
+		onGuest.start();
+		await onGuest.settled;
+
+		const rows = await guest.db.applications.toArray();
+		expect(rows).toHaveLength(40);
+		expect(rows.find((row) => row.company === 'Firma 7')?.adText).toBe(`7 ${ad}`);
+		onHost.close();
+		onGuest.close();
+	});
+
+	it('keeps the pairing channel open until the host has the PDFs of the new device too', async () => {
+		const host = await device();
+		const guest = await device();
+		await host.runtime.create(fields({ company: 'Fabrikam AG' }), 1000);
+		const ref = 'guest-cv.pdf';
+		const pdf = new Uint8Array(200_000).map((_, i) => i % 241);
+		files.set(ref, pdf);
+		await guest.runtime.create(
+			fields({ company: 'Northwind GmbH', cvRef: ref, cvName: 'cv.pdf' }),
+			1100
+		);
+
+		const [a, b] = channelPair();
+		const onHost = new DocLink(host.runtime, a);
+		const onGuest = new DocLink(guest.runtime, b);
+		onHost.start();
+		onGuest.start();
+		await Promise.all([finishLink(onHost, a, false), finishLink(onGuest, b, true)]);
+
+		const copied = (await host.db.applications.toArray()).find(
+			(row) => row.company === 'Northwind GmbH'
+		)!;
+		expect([...files.get(copied.cvRef!)!]).toEqual([...pdf]);
+		expect(a.readyState).toBe('closed');
+		expect(b.readyState).toBe('closed');
 	});
 });

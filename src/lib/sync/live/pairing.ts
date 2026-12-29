@@ -35,7 +35,7 @@ import { SignalClient } from './signal.js';
 
 export const PAIRING_SECRET_BYTES = 16;
 const PAIRING_TIMEOUT_MS = 3 * 60 * 1000;
-const SETTLE_TIMEOUT_MS = 30_000;
+const SETTLE_TIMEOUT_MS = 60_000;
 
 export function pairingLink(secret: Uint8Array): string {
 	return `${location.origin}/pair#p=${toCrockford(secret)}`;
@@ -104,6 +104,35 @@ function channelMessage(channel: RTCDataChannel, type: string): Promise<Record<s
 		};
 		channel.addEventListener('message', listener);
 	});
+}
+
+/**
+ * The end of pairing, the same on both devices: wait until this side has
+ * everything from the other, say so, and keep the channel open until the
+ * other side says the same, so neither closes while the other still asks
+ * for PDFs. `first` is the side that says "done" first (the new device);
+ * the other answers it. A host from before this exchange never answers but
+ * closes the channel, which ends the wait as well. Throws if this side's
+ * data never arrived.
+ */
+export async function finishLink(
+	link: DocLink,
+	channel: RTCDataChannel,
+	first: boolean
+): Promise<void> {
+	const theirs = Promise.race([
+		channelMessage(channel, 'done'),
+		new Promise<void>((resolve) => channel.addEventListener('close', () => resolve()))
+	]);
+	try {
+		await withTimeout(link.settled, SETTLE_TIMEOUT_MS, 'Sync did not settle.');
+		if (!first) await withTimeout(theirs, SETTLE_TIMEOUT_MS, 'No confirmation.');
+		await link.flush();
+		if (channel.readyState === 'open') channel.send(JSON.stringify({ t: 'done' }));
+		if (first) await withTimeout(theirs, SETTLE_TIMEOUT_MS, 'No confirmation.').catch(() => {});
+	} finally {
+		link.close();
+	}
 }
 
 export type HostState =
@@ -179,20 +208,15 @@ export class PairingHost {
 		channel.send(JSON.stringify({ t: 'vault', header: this.header, root: toBase64(this.raw) }));
 		this.raw.fill(0);
 		await channelMessage(channel, 'adopted');
+		const runtime = await activeSync();
+		if (!runtime) throw new Error('Sync is not running on this device.');
+		// Listening before the new device can send anything.
+		const link = new DocLink(runtime, channel);
 		channel.send(
 			JSON.stringify({ t: 'target', target: shareableTarget(await this.shareTarget()) })
 		);
-		const runtime = await activeSync();
-		if (runtime) {
-			const link = new DocLink(runtime, channel);
-			link.start();
-			await withTimeout(
-				channelMessage(channel, 'done'),
-				SETTLE_TIMEOUT_MS,
-				'No confirmation.'
-			).catch(() => undefined);
-			link.close();
-		}
+		link.start();
+		await finishLink(link, channel, false);
 	}
 
 	/** The user compared the codes. */
@@ -259,6 +283,10 @@ export async function joinAsGuest(
 				const root = await importRoot(raw);
 				raw.fill(0);
 				await adoptVault(header, root, remember);
+				const runtime = await activeSync();
+				if (!runtime) throw new Error('Sync did not start.');
+				// Listening before the host starts: it does right after the target.
+				const link = new DocLink(runtime, channel);
 				const targetMessage = channelMessage(channel, 'target');
 				channel.send(JSON.stringify({ t: 'adopted' }));
 				const shared = receivedTarget(
@@ -270,17 +298,8 @@ export async function joinAsGuest(
 					await state.setTarget(shared);
 					void syncRunner.start();
 				}
-				const runtime = await activeSync();
-				if (!runtime) throw new Error('Sync did not start.');
-				const link = new DocLink(runtime, channel);
 				link.start();
-				await withTimeout(link.settled, SETTLE_TIMEOUT_MS, 'Sync did not settle.').catch(
-					() => undefined
-				);
-				channel.send(JSON.stringify({ t: 'done' }));
-				// Give the host a moment to receive this device's own rows too.
-				await new Promise((resolve) => setTimeout(resolve, 1_000));
-				link.close();
+				await finishLink(link, channel, true);
 			})(),
 			PAIRING_TIMEOUT_MS,
 			'Pairing timed out.'

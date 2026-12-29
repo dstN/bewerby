@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { makeSeedApplication, seedApplications } from './fixtures/seed.js';
 import { PASSPHRASE, setUpEncryption } from './fixtures/vault.js';
 
 /**
@@ -114,6 +115,49 @@ test.describe('Devices connected directly', () => {
 			morning.locator('.card', { hasText: 'Northwind GmbH' }).locator('.card-title')
 		).toHaveText('Teamleitung', { timeout: 60_000 });
 
+		await phoneContext.close();
+	});
+
+	test('a board bigger than one data channel message reaches the new device', async ({
+		page,
+		browser
+	}, testInfo) => {
+		// Forty cards with their job ads saved (#61) are well over the 256 KiB
+		// one message may be; sent in one piece, nothing arrived.
+		const laptop = page;
+		laptop.on('dialog', (dialog) => dialog.accept());
+		await laptop.goto('/board');
+		const ad = 'Wir suchen eine Entwicklerin oder einen Entwickler für unser Team. '.repeat(150);
+		await seedApplications(
+			laptop,
+			Array.from({ length: 40 }, (_, i) =>
+				makeSeedApplication({ company: `Firma ${i}`, adText: `${i} ${ad}`, adSource: 'paste' })
+			)
+		);
+		await setUpEncryption(laptop);
+
+		await laptop.goto('/backup');
+		await laptop.getByRole('button', { name: 'Gerät hinzufügen' }).click();
+		const unlock = laptop.getByRole('dialog', { name: 'Gerät hinzufügen: Passwort bestätigen' });
+		await unlock.locator('#vault-secret').fill(PASSPHRASE);
+		await unlock.getByRole('button', { name: 'Weiter' }).click();
+		const pairDialog = laptop.getByRole('dialog', { name: 'Gerät hinzufügen', exact: true });
+		const link = (await pairDialog.getByTestId('pair-link').textContent())!.trim();
+
+		const phoneContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+		const phone = await phoneContext.newPage();
+		await phone.goto(link);
+		await phone.getByRole('button', { name: 'Verbinden', exact: true }).click();
+		await expect(pairDialog.getByTestId('pair-compare')).toBeVisible({ timeout: 45_000 });
+		await pairDialog.getByRole('button', { name: 'Ja, derselbe Code' }).click();
+		await expect(
+			phone
+				.locator('#main-content')
+				.getByText('Fertig. Dieses Gerät verwendet jetzt denselben Schlüssel')
+		).toBeVisible({ timeout: 90_000 });
+
+		await phone.goto('/board');
+		await expect(phone.locator('.card')).toHaveCount(40);
 		await phoneContext.close();
 	});
 });
